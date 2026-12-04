@@ -1,0 +1,35 @@
+# Scorius golf-course proxy (Codex #12, prepared for Scorius 2.4).
+#
+# The app has called GolfCourseAPI directly with the key compiled in, so anyone
+# can lift it from the binary. This Worker holds the key as a secret, answers
+# the app's course search from a 30-day cache and limits each device.
+#
+# NOT DEPLOYED. Nothing here goes live, and the key is not rotated, without
+# Tom's OK. Order of the switch (docs/GOLF-PROXY.md): deploy → set the secret →
+# ship the app version that calls /api/golf/search → rotate the old key.
+#
+#   npx wrangler secret put GOLF_API_KEY --config workers/golf/wrangler.toml
+#   npx wrangler deploy --config workers/golf/wrangler.toml
+
+name = "scorius-golf"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Same hostname as the site and the spectate relay; a Workers route wins over
+# Pages for matching paths.
+routes = [
+  { pattern = "scorius.app/api/golf/*", zone_name = "scorius.app" }
+]
+
+# Per-device limit (the app sends a random per-install id; the IP is the
+# fallback). Workers Rate Limiting: period must be 10 or 60 seconds.
+[[ratelimits]]
+name = "GOLF_LIMITER"
+namespace_id = "2401"
+
+  [ratelimits.simple]
+  limit = 20
+  period = 60
+
+[observability]
+enabled = true
